@@ -1,0 +1,72 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.wanderpool'
+version = findProperty('wanderpoolCommonVersion') ?: '0.0.1-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+    withSourcesJar()
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencyManagement {
+    imports {
+        mavenBom 'org.springframework.boot:spring-boot-dependencies:3.5.13'
+    }
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.16'
+
+    api 'jakarta.persistence:jakarta.persistence-api'
+    api 'org.springframework.data:spring-data-jpa'
+
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testCompileOnly 'org.projectlombok:lombok'
+    testAnnotationProcessor 'org.projectlombok:lombok'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+            artifactId = 'common'
+        }
+    }
+    repositories {
+        mavenLocal()
+        def gitLabMavenUrl = findProperty('gitLabMavenPublishUrl') ?: findProperty('gitLabMavenUrl')
+        if (gitLabMavenUrl) {
+            maven {
+                name = 'gitLab'
+                url = uri(gitLabMavenUrl)
+                allowInsecureProtocol = gitLabMavenUrl.startsWith('http://')
+                credentials(HttpHeaderCredentials) {
+                    name = System.getenv('GITLAB_MAVEN_TOKEN_NAME') ?: findProperty('gitLabMavenTokenName') ?: 'Job-Token'
+                    value = System.getenv('GITLAB_MAVEN_TOKEN') ?: findProperty('gitLabMavenToken') ?: System.getenv('CI_JOB_TOKEN')
+                }
+                authentication {
+                    header(HttpHeaderAuthentication)
+                }
+            }
+        }
+    }
+}
